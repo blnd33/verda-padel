@@ -139,7 +139,7 @@ def session_detail(session_id):
                 subtotal=quote['original']-quote['auto_discount']+quote['products'] if code=='IQD' else quote['usd']['products']
                 value=currency.parse(request.form.get('value'),code,0,subtotal)
             record.discount_kind,record.discount_value,record.discount_currency=kind,value,code
-            record.discount_note=core.text_value(request.form.get('reason'),True,200)
+            record.discount_note=core.text_value(request.form.get('reason'),limit=200)
             core.audit('Discount applied',record,record.discount_note,after={'kind':kind,'value':value,'currency':code})
         elif action=='settle':
             method=request.form.get('method')
@@ -165,7 +165,7 @@ def session_detail(session_id):
                 abort(403)
             if record.status not in ['active','stopped']:
                 raise core.RuleError('This bill is finalized.')
-            reason=core.text_value(request.form.get('reason'),True)
+            reason=core.text_value(request.form.get('reason'))
             if any(o.status!='pending' for o in record.orders):
                 raise core.RuleError('Prepared goods require settlement and an explicit return.')
             for order in record.orders:
@@ -215,7 +215,7 @@ def quick():
             quote=core.session_quote(record)
             value=core.integer(raw,0,100) if kind=='percentage' else currency.parse(raw,code,0,quote['totals'][code])
             record.discount_kind,record.discount_value,record.discount_currency=kind,value,code
-            record.discount_note=core.text_value(request.form.get('reason'),True,200)
+            record.discount_note=core.text_value(request.form.get('reason'),limit=200)
             core.audit('Quick sale discount',record,record.discount_note)
         core.settle_session(record,method,request.form.get('client_id'))
         return redirect(f'/pos/receipt/{record.id}') if permitted('receipts') else redirect('/pos')

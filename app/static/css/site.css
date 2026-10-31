@@ -1075,3 +1075,6 @@ html[data-theme="light"] .site-public :is(.v-tile,.v-ccard,.court-card,.product-
 @supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){
   .site-public :is(.v-tile,.v-ccard,.court-card,.product-card,.panel,.soft-panel,.v-map-card,.v-courts-empty){background-color:var(--surf)}
   .site-public .booking-summary{background-color:var(--surf2)}}
+
+/* A failed action: plain red text above the form, no error page. */
+.site-public .form-error{color:var(--coral);font-weight:600;font-size:14px;margin:0 0 14px;grid-column:1/-1;flex-basis:100%}

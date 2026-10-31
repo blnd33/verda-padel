@@ -174,6 +174,8 @@ def interval(court_id, day, hour, duration, public=True, exclude=None, past=True
 
 
 def create_booking(data, public=True, existing=None):
+    if not str(data.get('hour') or '').strip():
+        raise RuleError('Choose a start time.')
     court, day, a, b, duration = interval(data.get('stadium_id'), data.get('date'), data.get('hour'),
         data.get('duration'), public=public, exclude=existing.id if existing else None)
     if existing and (existing.status not in ['pending', 'confirmed'] or existing.pos_sessions):
@@ -212,7 +214,7 @@ def decide_booking(record, action, reason=''):
     elif action in ['cancel', 'reject'] and old in ['pending', 'confirmed', 'pending_cancel']:
         if record.pos_sessions:
             raise RuleError('A linked bill must be resolved before cancellation.')
-        record.rejection_reason = text_value(reason, True, 255)
+        record.rejection_reason = text_value(reason, limit=255)
         record.status = 'cancelled'
     elif action == 'restore' and old == 'pending_cancel':
         record.status = record.previous_status or 'confirmed'
@@ -333,7 +335,7 @@ def stop_regular(series, reason):
     """End the standing slot and release the reserved game."""
     if not series.active:
         return
-    reason = text_value(reason, True, 255)
+    reason = text_value(reason, limit=255)
     for live in Booking.query.filter(Booking.regular_id == series.id, Booking.status.in_(LIVE_BOOKING),
                                      Booking.ends_at > now()).all():
         if not live.pos_sessions:
@@ -467,7 +469,7 @@ def cancel_order(order, reason):
         stock_change(line.product, line.quantity, 'Unfulfilled order cancellation', order)
     order.status = 'cancelled'
     order.stock_restored = True
-    audit('Order cancelled', order, text_value(reason, True))
+    audit('Order cancelled', order, text_value(reason))
 
 
 def venue_snapshot():
@@ -938,7 +940,7 @@ def refund_bill(obj, reason, restock=False):
         raise RuleError('Only finalized bills can be refunded here.')
     if not is_session and obj.status == 'cancelled':
         raise RuleError('This order is already cancelled.')
-    reason = text_value(reason, True)
+    reason = text_value(reason)
     source = dict(session_id=obj.id) if is_session else dict(order_id=obj.id)
     lines = [i for o in obj.orders for i in o.items] if is_session else obj.items
     recognized = is_session or bool(obj.finalized_at)

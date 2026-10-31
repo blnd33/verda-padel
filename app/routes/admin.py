@@ -137,7 +137,7 @@ def manage(module,record_id=None):
                 record.archived=True
             if hasattr(record,'voided'):
                 record.voided=True
-            core.audit('Record archived',record,core.text_value(request.form.get('reason'),True))
+            core.audit('Record archived',record,core.text_value(request.form.get('reason')))
             return redirect('/admin/'+module)
         data={}
         for field,label,kind,required in fields:
@@ -220,7 +220,7 @@ def manage(module,record_id=None):
         # Store dates as strings in JSON audit history; passwords are never logged.
         before={k:str(v) for k,v in original.items()}
         after={k:str(v) for k,v in data.items()}
-        reason=core.text_value(request.form.get('reason'),True) if not creating else ''
+        reason=core.text_value(request.form.get('reason')) if not creating else ''
         core.audit('Record created' if creating else 'Record updated',record,reason,before,after)
         return redirect('/admin/'+module)
     query=model.query
@@ -441,7 +441,7 @@ def inventory():
     if request.method=='POST':
         p=db.get_or_404(Product,core.integer(request.form.get('product_id'),1))
         qty=core.integer(request.form.get('quantity'),-1000000,1000000)
-        reason=core.text_value(request.form.get('reason'),True)
+        reason=core.text_value(request.form.get('reason'))
         core.stock_change(p,qty,reason,p)
         core.audit('Stock adjusted',p,reason,after={'delta':qty})
         return redirect('/admin/inventory')
@@ -467,7 +467,7 @@ def blocks():
                 raise core.RuleError('Choose a valid date and time.')
             if Booking.query.filter(Booking.stadium_id==court.id,Booking.starts_at<b,Booking.ends_at>a,Booking.status.in_(['pending','confirmed','pending_cancel'])).first() or POSSession.query.filter_by(stadium_id=court.id,status='active').first():
                 raise core.RuleError('Resolve existing reservations or sessions before adding maintenance.')
-            block=CourtBlock(stadium_id=court.id,starts_at=a,ends_at=b,reason=core.text_value(request.form.get('reason'),True),user_id=core.actor())
+            block=CourtBlock(stadium_id=court.id,starts_at=a,ends_at=b,reason=core.text_value(request.form.get('reason')),user_id=core.actor())
             db.session.add(block)
             db.session.flush()
             core.audit('Maintenance block added',block)
@@ -601,7 +601,7 @@ def barcodes():
         p=db.get_or_404(Product,core.integer(request.form.get('product_id'),1))
         previous=p.barcode
         p.barcode='VP'+secrets.token_hex(6).upper()
-        core.audit('Barcode regenerated',p,core.text_value(request.form.get('reason'),True),{'barcode':previous},{'barcode':p.barcode})
+        core.audit('Barcode regenerated',p,core.text_value(request.form.get('reason')),{'barcode':previous},{'barcode':p.barcode})
         return redirect('/admin/barcodes')
     query=Product.query.filter(Product.deleted_at.is_(None))
     if request.args.get('category'):

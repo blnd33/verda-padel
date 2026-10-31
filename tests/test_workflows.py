@@ -842,3 +842,39 @@ def test_one_time_customer_pays_now_and_others_go_on_an_account(app,staff):
     with app.app_context():
         assert core.client_owes(db.session.get(Client,cid))=={'IQD':36000,'USD':500}
 
+
+def test_failed_form_goes_back_with_red_text_and_typed_values(app,client):
+    data={**booking_data(app),'customer_name':'Kept name','hour':99}
+    page=f"http://localhost/booking/?court=1&date={data['date']}&duration=1"
+    r=client.post('/booking/',data={**data,'_operation':secrets.token_urlsafe(24)},headers={'Referer':page})
+    # No error page: straight back to the booking page.
+    assert r.status_code==303 and r.headers['Location']==page
+    html=client.get(page).get_data(as_text=True)
+    assert 'class="form-error"' in html and 'Check your details' not in html
+    assert 'id="form-retry"' in html and 'Kept name' in html and '_operation' not in html.split('id="form-retry"')[1].split('</script>')[0]
+    # Shown once, then gone.
+    assert 'class="form-error"' not in client.get(page).get_data(as_text=True)
+    with app.app_context():
+        assert Booking.query.count()==0
+
+def test_failed_form_never_keeps_passwords(app,client):
+    r=client.post('/auth/login',data=dict(username='nobody',password='not-kept-anywhere',_operation=secrets.token_urlsafe(24)),
+        headers={'Referer':'http://localhost/auth/login'})
+    with client.session_transaction() as s:
+        assert 'not-kept-anywhere' not in str(dict(s))
+
+def test_without_a_page_to_return_to_the_error_page_still_shows(app,client):
+    assert post(client,'/booking/',{**booking_data(app),'hour':99}).status_code==422
+
+def test_reasons_are_optional(app,staff):
+    bid=make_booking(app,120,name='No reason given')
+    assert post(staff,f'/admin/bookings/{bid}',dict(action='cancel',reason='')).status_code==302
+    with app.app_context():
+        assert db.session.get(Booking,bid).status=='cancelled'
+    url=start(staff);sid=int(url.rstrip('/').split('/')[-1])
+    assert post(staff,url,dict(action='void',reason='')).status_code==302
+    with app.app_context():
+        assert db.session.get(POSSession,sid).status=='cancelled'
+    # Forms no longer mark a reason as required.
+    html=staff.get(f'/admin/bookings/{make_booking(app,240)}').get_data(as_text=True)
+    assert 'name="reason" rows="3" required' not in html and 'name="reason" rows="3" >' in html

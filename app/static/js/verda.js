@@ -214,3 +214,21 @@ document.querySelectorAll('[data-quick-method]').forEach(method=>{
   const sync=()=>{const on=method.value==='account';box.hidden=!on;box.querySelector('select').required=on;};
   method.addEventListener('change',sync);sync();
 });
+
+/* A failed action came back to its page: put what was typed back into that form
+   and show the red message right above it. */
+(()=>{const data=document.getElementById('form-retry');const errors=[...document.querySelectorAll('[data-form-error]')];
+let retry=null;try{retry=data?JSON.parse(data.textContent):null;}catch(e){}
+let form=null;
+if(retry){const path=f=>{try{return new URL(f.getAttribute('action')||location.href,location.href).pathname;}catch(e){return '';}};
+  const forms=[...document.forms].filter(f=>(f.getAttribute('method')||'').toLowerCase()==='post'&&path(f)===retry.path);
+  form=forms.find(f=>retry.action&&[...f.elements].some(el=>el.name==='action'&&el.value===retry.action))||forms[0]||null;
+  if(form)Object.entries(retry.values||{}).forEach(([name,values])=>{
+    const fields=[...form.elements].filter(el=>el.name===name&&!['hidden','file','submit','button'].includes(el.type)&&el.tagName!=='BUTTON');
+    fields.forEach((el,i)=>{
+      if(el.type==='checkbox'||el.type==='radio'){const on=values.includes(el.value);if(el.checked!==on){el.checked=on;el.dispatchEvent(new Event('change',{bubbles:true}));}}
+      else if(el.tagName==='SELECT'&&el.multiple){[...el.options].forEach(o=>{o.selected=values.includes(o.value);});}
+      else{const v=values[i]!==undefined?values[i]:values[0];if(v!==undefined&&el.value!==v){el.value=v;el.dispatchEvent(new Event('input',{bubbles:true}));el.dispatchEvent(new Event('change',{bubbles:true}));}}
+    });});}
+if(errors.length){if(form){errors.forEach(e=>form.prepend(e));const box=form.closest('details');if(box)box.open=true;}
+  requestAnimationFrame(()=>errors[0].scrollIntoView({block:'center',behavior:'smooth'}));}})();

@@ -115,7 +115,8 @@ def create_app(config=None):
     @app.after_request
     def finish_request(response):
         if getattr(g, 'transaction', False):
-            if response.status_code < 400:
+            # A failed action sent back to its page is a redirect, but nothing of it is kept.
+            if response.status_code < 400 and not getattr(g, 'transaction_failed', False):
                 if not getattr(g, 'replayed', False):
                     db.session.add(models.Operation(key=g.operation_key, owner=session['client_key'], endpoint=request.path,
                         location=response.headers.get('Location'), body=response.get_data(as_text=True) if response.is_json else '', status=response.status_code))
@@ -218,17 +219,39 @@ def create_app(config=None):
     app.jinja_env.filters['venue_clock'] = lambda value:clock_of(core.local(value),current_lang()) if value else '—'
     app.jinja_env.filters['short_ref'] = lambda value:(value or '')[:10].upper()
 
+    def back_with_error(message):
+        """Instead of an error page, go back to the page the visitor came from and
+        show the message there as red text, with what they typed put back in the
+        form. Only for a same-site page that is not this very request (no loops);
+        otherwise None, and the caller shows the error page."""
+        from urllib.parse import urlsplit
+        from flask import flash
+        back = request.referrer
+        if not back or request.is_json:
+            return None
+        target, here = urlsplit(back), urlsplit(request.url)
+        if target.netloc != here.netloc or (request.method == 'GET' and (target.path, target.query) == (here.path, here.query)):
+            return None
+        g.transaction_failed = True
+        flash(message, 'error')
+        if request.method == 'POST':
+            skip = {'csrf_token', '_operation'}
+            session['form_retry'] = dict(path=request.path, action=request.form.get('action'),
+                values={k: request.form.getlist(k) for k in request.form if k not in skip and 'password' not in k})
+        return redirect(back, 303)
+
     @app.errorhandler(core.RuleError)
     def rule_error(error):
         db.session.rollback()
         if request.is_json:
             return jsonify(error=translate(str(error),session.get('lang','en'))), 422
-        return render_template('error.html', title='Check your details', message=str(error)), 422
+        return back_with_error(str(error)) or (render_template('error.html', title='Check your details', message=str(error)), 422)
 
     @app.errorhandler(IntegrityError)
     def duplicate_error(error):
         db.session.rollback()
-        return render_template('error.html', title='Please try again', message='This record conflicts with an existing record. Reload and try again.'), 409
+        message = 'This record conflicts with an existing record. Reload and try again.'
+        return back_with_error(message) or (render_template('error.html', title='Please try again', message=message), 409)
 
     @app.errorhandler(OperationalError)
     def database_error(error):
@@ -240,12 +263,20 @@ def create_app(config=None):
     @app.errorhandler(404)
     @app.errorhandler(400)
     def access_error(error):
-        return render_template('error.html', title='Page unavailable', message='The page is unavailable or you do not have permission.'), error.code
+        message = 'The page is unavailable or you do not have permission.'
+        if request.method == 'POST':
+            db.session.rollback()
+            back = back_with_error(message)
+            if back:
+                return back
+        return render_template('error.html', title='Page unavailable', message=message), error.code
 
     @app.errorhandler(500)
     def unexpected_error(error):
         db.session.rollback()
-        return render_template('error.html', title='Please try again', message='Something went wrong. Your request was not completed.'), 500
+        message = 'Something went wrong. Your request was not completed.'
+        back = back_with_error(message) if request.method == 'POST' else None
+        return back or (render_template('error.html', title='Please try again', message=message), 500)
 
     from app.cli import register_commands
     register_commands(app)

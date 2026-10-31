@@ -355,3 +355,6 @@ a.tab-card:hover{border-color:#6eaa89;box-shadow:0 10px 26px #173f2e14;transform
 .settle-owes .owed-money{font-size:12.5px;gap:2px 8px}
 .clients-filter .search-field{flex:1 1 240px}
 .clients-filter select{width:auto;flex:0 0 auto}
+
+/* A failed action: plain red text above the form, no error page. */
+.form-error{color:var(--danger);font-weight:600;margin:0 0 12px;grid-column:1/-1;flex-basis:100%}

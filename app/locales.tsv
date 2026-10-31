@@ -1006,3 +1006,4 @@ Client account paid|دفعة من حساب زبون
 {name} still owes {amount}. Take the payment first, then delete the account.|ما زال على {name} مبلغ {amount}. استلم الدفعة أولاً ثم احذف الحساب.
 {name}’s account was deleted. Their past bills stay in the receipt archive.|تم حذف حساب {name}. تبقى فواتيره السابقة في أرشيف الإيصالات.
 account|على الحساب
+Choose a start time.|اختر وقت البدء.

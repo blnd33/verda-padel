@@ -16,8 +16,8 @@
       <small class="muted">{{ t('Games played') }}: {{ st.played }}</small>
     </div>
     {% if can('cancellations') %}<div class="regular-actions">
-      {% if st.upcoming %}<details class="bill-details"><summary>{{ t('Cancel this week') }}</summary><form method="post">{{ token() }}<input type="hidden" name="action" value="cancel_week"><input type="hidden" name="id" value="{{ s.id }}">{{ field('reason','Reason',required=true,value=t('Not coming this week')) }}<button class="btn btn-outline btn-sm">{{ t('Cancel only this week') }}</button><p class="help-text">{{ t('The following week is reserved straight away.') }}</p></form></details>{% endif %}
-      <details class="bill-details"><summary>{{ t('Stop regular booking') }}</summary><form method="post">{{ token() }}<input type="hidden" name="action" value="stop"><input type="hidden" name="id" value="{{ s.id }}">{{ field('reason','Reason',required=true,value=t('Did not come')) }}<button class="btn btn-danger btn-sm">{{ t('Stop and release the slot') }}</button></form></details>
+      {% if st.upcoming %}<details class="bill-details"><summary>{{ t('Cancel this week') }}</summary><form method="post">{{ token() }}<input type="hidden" name="action" value="cancel_week"><input type="hidden" name="id" value="{{ s.id }}">{{ field('reason','Reason',value=t('Not coming this week')) }}<button class="btn btn-outline btn-sm">{{ t('Cancel only this week') }}</button><p class="help-text">{{ t('The following week is reserved straight away.') }}</p></form></details>{% endif %}
+      <details class="bill-details"><summary>{{ t('Stop regular booking') }}</summary><form method="post">{{ token() }}<input type="hidden" name="action" value="stop"><input type="hidden" name="id" value="{{ s.id }}">{{ field('reason','Reason',value=t('Did not come')) }}<button class="btn btn-danger btn-sm">{{ t('Stop and release the slot') }}</button></form></details>
     </div>{% endif %}
   </article>
   {% else %}{{ empty('No regular bookings yet.') }}{% endfor %}
