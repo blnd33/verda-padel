@@ -1007,3 +1007,5 @@ Client account paid|دفعة من حساب زبون
 {name}’s account was deleted. Their past bills stay in the receipt archive.|تم حذف حساب {name}. تبقى فواتيره السابقة في أرشيف الإيصالات.
 account|على الحساب
 Choose a start time.|اختر وقت البدء.
+Delete item|حذف العنصر
+Delete this item from the bill?|حذف هذا العنصر من الفاتورة؟

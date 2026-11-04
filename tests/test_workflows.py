@@ -878,3 +878,21 @@ def test_reasons_are_optional(app,staff):
     # Forms no longer mark a reason as required.
     html=staff.get(f'/admin/bookings/{make_booking(app,240)}').get_data(as_text=True)
     assert 'name="reason" rows="3" required' not in html and 'name="reason" rows="3" >' in html
+
+def test_red_delete_button_takes_an_item_off_the_bill(app,staff):
+    path=start(staff,'person')
+    with app.app_context():
+        stock=db.session.get(Product,1).stock
+    assert post(staff,path,dict(action='add',product_id=1,quantity=2)).status_code==302
+    html=staff.get(path).get_data(as_text=True)
+    assert 'class="line-delete"' in html and 'class="icon-delete"' in html
+    with app.app_context():
+        item=POSOrderItem.query.one();iid=item.id
+    # The trash button sends quantity 0 for that line.
+    assert post(staff,path,dict(action='quantity',item_id=iid,quantity=0)).status_code==302
+    with app.app_context():
+        assert db.session.get(Product,1).stock==stock and db.session.get(POSOrderItem,iid).quantity==0
+        assert core.session_quote(POSSession.query.one())['products']==0
+    assert 'class="line-delete"' not in staff.get(path).get_data(as_text=True)
+    # Quick sale basket lines get a remove button too.
+    assert 'data-remove' in staff.get('/pos/quick').get_data(as_text=True)

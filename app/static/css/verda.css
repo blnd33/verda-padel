@@ -96,7 +96,7 @@ a.tab-card:hover{border-color:#6eaa89;box-shadow:0 10px 26px #173f2e14;transform
 .quick-basket{border:1px solid var(--line);border-radius:12px;background:#fff;margin:4px 0 16px;max-height:340px;overflow:auto}
 .quick-empty{margin:0;padding:22px 14px;text-align:center;font-size:12px;color:var(--muted)}
 .basket-lines{list-style:none;margin:0;padding:0}
-.basket-line{display:grid;grid-template-columns:minmax(0,1fr) auto auto;align-items:center;gap:10px;padding:10px 12px;border-bottom:1px solid var(--line)}
+.basket-line{display:grid;grid-template-columns:minmax(0,1fr) auto auto auto;align-items:center;gap:10px;padding:10px 12px;border-bottom:1px solid var(--line)}
 .basket-line:last-child{border-bottom:0}
 .basket-name strong{display:block;font-size:12.5px;overflow-wrap:anywhere}
 .basket-name small{font-size:10.5px;color:var(--muted)}
@@ -358,3 +358,8 @@ a.tab-card:hover{border-color:#6eaa89;box-shadow:0 10px 26px #173f2e14;transform
 
 /* A failed action: plain red text above the form, no error page. */
 .form-error{color:var(--danger);font-weight:600;margin:0 0 12px;grid-column:1/-1;flex-basis:100%}
+/* Red trash button: take an item off a bill or the quick-sale basket. */
+.icon-delete{width:36px;height:36px;flex:none;display:grid;place-items:center;padding:0;border-radius:50%;border:1px solid #ebc9c3;background:#fff4f2;color:var(--danger);cursor:pointer;touch-action:manipulation;transition:background .15s,border-color .15s,color .15s}
+.icon-delete:hover,.icon-delete:focus-visible{background:var(--danger);border-color:var(--danger);color:#fff}
+.icon-delete:focus-visible{outline:2px solid var(--danger);outline-offset:2px}
+.line-delete{margin:0;flex:none}
