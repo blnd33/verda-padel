@@ -363,3 +363,23 @@ a.tab-card:hover{border-color:#6eaa89;box-shadow:0 10px 26px #173f2e14;transform
 .icon-delete:hover,.icon-delete:focus-visible{background:var(--danger);border-color:var(--danger);color:#fff}
 .icon-delete:focus-visible{outline:2px solid var(--danger);outline-offset:2px}
 .line-delete{margin:0;flex:none}
+
+/* ---------- Open bills: always reachable from the sidebar and top bar ---------- */
+.open-bills{flex:none;margin:0 0 8px;padding:8px;border-radius:10px;background:#ffffff12;border:1px solid #ffffff1f;
+  max-height:min(38vh,260px);overflow-y:auto;overscroll-behavior:contain;display:flex;flex-direction:column;gap:2px}
+.open-bills-title{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:0 2px 4px;font-size:9.5px;
+  letter-spacing:.13em;text-transform:uppercase;font-weight:650}
+.open-bills-title a{color:#d8ff5e}
+.open-bills-title a:hover{color:#fff}
+.open-bills-count{min-width:20px;height:20px;padding:0 6px;border-radius:99px;background:#d8ff5e;color:var(--green-deep);
+  display:grid;place-items:center;font-size:11px;letter-spacing:0}
+.open-bill{display:flex;align-items:center;gap:9px;padding:6px 8px;border-radius:7px;color:#cfe4d8;min-width:0}
+.open-bill:hover{background:#ffffff1f;color:#fff}
+.open-bill.active{background:#eaf5ee;color:var(--green-deep)}
+.open-bill-dot{flex:none;width:8px;height:8px;border-radius:50%;background:#d8ff5e;box-shadow:0 0 0 3px #d8ff5e33}
+.open-bill.is-stopped .open-bill-dot{background:#ffb35c;box-shadow:0 0 0 3px #ffb35c33}
+.open-bill-text{display:flex;flex-direction:column;min-width:0;line-height:1.25}
+.open-bill-text strong{font-size:12.5px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.open-bill-text small{font-size:10.5px;opacity:.8;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.workspace-topbar .open-bills-pill{display:inline-flex;flex:none;flex-direction:row;align-items:center;gap:6px;font-weight:600;color:var(--green-dark,var(--green-deep));white-space:nowrap}
+@media print{.open-bills,.open-bills-pill{display:none!important}}

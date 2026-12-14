@@ -185,6 +185,8 @@ def create_app(config=None):
             snapshot=(line.get('snapshot') if isinstance(line,dict) else line.snapshot) or {}
             return snapshot.get('name_'+lang) or snapshot.get('name_en') or '—'
         unread_count=0
+        # Open bills on every staff page, so leaving a bill never loses it.
+        open_bills=core.open_bills() if s and request.endpoint!='static' and permitted('pos') else []
         if current_user.is_authenticated:
             allowed=[p for p in __import__('app.security',fromlist=['PERMISSIONS']).PERMISSIONS if current_user.allowed(p)]
             read_ids=select(models.NotificationRead.notification_id).where(models.NotificationRead.user_id==current_user.id)
@@ -204,7 +206,7 @@ def create_app(config=None):
             permissions=__import__('app.security',fromlist=['PERMISSIONS']).PERMISSIONS,
             page_link=lambda page:query_link(page=page),export_link=lambda:query_link(export='csv'),line_name=line_name,
             receipt_time=lambda value,record:clock_of(core.local(value,(record.venue_snapshot or {}).get('timezone',s.timezone)),lang,True) if value else '—',
-            clock=lambda hour,minute=0,short=False:clock(hour,minute,lang,short),hour12=hour12,meridiem=lambda hour:meridiem(hour,lang),unread_count=unread_count)
+            clock=lambda hour,minute=0,short=False:clock(hour,minute,lang,short),hour12=hour12,meridiem=lambda hour:meridiem(hour,lang),unread_count=unread_count,open_bills=open_bills)
 
     app.jinja_env.filters['iqd'] = lambda value:f'{core.money(value or 0):,}'
     from app import money as currency

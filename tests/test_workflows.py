@@ -522,7 +522,7 @@ def test_booking_prompt_appears_only_at_its_time(app,staff):
     assert [d['id'] for d in due]==[bid] and due[0]['name']=='Blnd' and due[0]['hours']==3
     assert "It's Blnd's time" in due[0]['title'] and 'Blnd' in staff.get('/pos').get_data(as_text=True)
 
-def test_accept_starts_at_booked_time_and_auto_stops_at_booked_end(app,staff):
+def test_accept_starts_at_booked_time_and_stops_clock_at_booked_end(app,staff):
     bid=make_booking(app,-5,hours=3,name='Blnd')
     r=json_post(staff,f'/pos/bookings/{bid}/start')
     assert r.status_code==200,r.get_data(as_text=True)[:300]
@@ -537,50 +537,77 @@ def test_accept_starts_at_booked_time_and_auto_stops_at_booked_end(app,staff):
     with app.app_context():
         b=db.session.get(Booking,bid);b.ends_at=core.now()-timedelta(seconds=5);db.session.commit();end=b.ends_at
     stopped=staff.get('/pos/api/due').json['stopped']
-    assert len(stopped)==1 and 'Paid in cash' in stopped[0]['text']
-    assert stopped[0]['url']==f'/pos/receipt/{stopped[0]["id"]}'
+    assert len(stopped)==1 and 'still open' in stopped[0]['text']
+    assert stopped[0]['url']==url
     assert staff.get('/pos/api/due').json['stopped']==[]
     with app.app_context():
         s=POSSession.query.one();b=db.session.get(Booking,bid)
-        # The booked time is settled in cash on its own: paid, receipt-ready, booking completed.
-        assert s.status=='paid' and s.payment_method=='cash' and s.finalized_at is not None
+        # The clock stops at the booked end, but nothing is paid: the bill stays open.
+        assert s.status=='stopped' and s.payment_method is None and s.finalized_at is None
         assert s.end_time==end and s.occupancy_key is None
-        assert s.total_amount==90000 and b.status=='completed'
-        pay=Payment.query.filter_by(session_id=s.id).one()
-        assert pay.amount==90000 and pay.method=='cash' and pay.currency=='IQD' and pay.business_day==b.business_day
+        assert s.total_amount==90000 and b.status=='confirmed'
+        assert Payment.query.count()==0
         assert ActivityLog.query.filter_by(action='Booked time ended').count()==1
-        assert ActivityLog.query.filter_by(action='Bill finalized').count()==1
-        sid,today=s.id,core.business_date()
+        assert ActivityLog.query.filter_by(action='Bill finalized').count()==0
     assert 'the booked time ended and the timer stopped automatically' in staff.get('/admin/activity').get_data(as_text=True)
-    # It is in the receipt archive as a cash receipt and can be opened for printing.
-    archive=staff.get(f'/admin/archive?start={today}&end={today}').get_data(as_text=True)
-    assert f'/pos/receipt/{sid}' in archive
-    assert staff.get(f'/pos/receipt/{sid}').status_code==200
+    # Still editable: an item can be added and the bill is settled by staff.
+    assert post(staff,url,dict(action='add',product_id=1,quantity=1)).status_code==302
+    assert post(staff,url,dict(action='settle',method='card')).status_code==302
+    with app.app_context():
+        s=POSSession.query.one();b=db.session.get(Booking,bid)
+        assert s.status=='paid' and s.total_amount==102000 and b.status=='completed'
+        pay=Payment.query.filter_by(session_id=s.id).one()
+        assert pay.amount==102000 and pay.method=='card'
 
-def test_timer_screen_opens_receipt_when_its_time_runs_out(app,staff):
+def test_timer_screen_keeps_the_bill_open_when_its_time_runs_out(app,staff):
     bid=make_booking(app,-5,hours=1,name='Timer screen')
     url=json_post(staff,f'/pos/bookings/{bid}/start').json['url']
     with app.app_context():
         b=db.session.get(Booking,bid);b.ends_at=core.now()-timedelta(seconds=1);db.session.commit()
-        sid=POSSession.query.one().id
-    # The reload that settles the bill goes straight to its receipt; later visits show the paid bill.
+    # The reload that stops the clock stays on the bill, which can still be edited.
     r=staff.get(url)
-    assert r.status_code==302 and r.headers['Location'].endswith(f'/pos/receipt/{sid}')
-    assert staff.get(url).status_code==200
+    assert r.status_code==200
+    with app.app_context():
+        assert POSSession.query.one().status=='stopped'
+    assert post(staff,url,dict(action='add',product_id=1,quantity=2)).status_code==302
+    with app.app_context():
+        assert sum(i.quantity for o in POSSession.query.one().orders for i in o.items)==2
 
-def test_booked_time_settles_even_when_nobody_was_watching(app,staff):
-    """A game that ended while no staff screen was open is settled on the next
-    check, ending at its booked end and dated to the booking's business day."""
+def test_booked_time_stops_even_when_nobody_was_watching(app,staff):
+    """A game that ended while no staff screen was open has its clock stopped at
+    the booked end on the next check; the bill waits, unpaid, for staff."""
     bid=make_booking(app,-5,hours=1,name='Late check')
     assert json_post(staff,f'/pos/bookings/{bid}/start').status_code==200
     with app.app_context():
-        b=db.session.get(Booking,bid);b.ends_at=core.now()-timedelta(hours=2);b.business_day=core.business_date()-timedelta(days=1)
-        db.session.commit();end,day=b.ends_at,b.business_day
-    staff.get('/pos')
+        b=db.session.get(Booking,bid);b.ends_at=core.now()-timedelta(hours=2)
+        db.session.commit();end=b.ends_at
+    page=staff.get('/pos').get_data(as_text=True)
     with app.app_context():
         s=POSSession.query.one()
-        assert s.status=='paid' and s.end_time==end and s.total_amount==30000
-        assert Payment.query.filter_by(session_id=s.id).one().business_day==day
+        assert s.status=='stopped' and s.end_time==end and s.total_amount==30000
+        assert Payment.query.count()==0
+        sid=s.id
+    assert f'/pos/session/{sid}' in page
+
+def test_open_bills_are_linked_from_every_staff_page(app,staff):
+    start(staff,'stadium')
+    with app.app_context():
+        sid=POSSession.query.one().id
+    for page in ['/admin','/admin/products','/admin/bookings','/admin/settings','/pos/quick']:
+        html=staff.get(page).get_data(as_text=True)
+        assert f'href="/pos/session/{sid}"' in html and 'Open bills' in html,page
+    # Once settled it leaves the list.
+    post(staff,f'/pos/session/{sid}',dict(action='settle',method='cash'))
+    assert f'href="/pos/session/{sid}"' not in staff.get('/admin').get_data(as_text=True)
+
+def test_running_court_stays_on_cashier_after_it_is_hidden(app,staff):
+    start(staff,'stadium')
+    with app.app_context():
+        court=db.session.get(Stadium,1);court.is_active=False;court.show_in_pos=False;db.session.commit()
+        sid=POSSession.query.one().id
+    page=staff.get('/pos').get_data(as_text=True)
+    assert 'Test Court' in page and f'/pos/session/{sid}' in page
+    assert staff.get(f'/pos/session/{sid}').status_code==200
 
 def test_decline_dismisses_the_prompt(app,staff):
     bid=make_booking(app,-1)

@@ -643,6 +643,12 @@ def freeze_play(record):
     record.actual_seconds, record.billed_seconds = math.ceil(quote['seconds']), quote['billed_seconds']
 
 
+def open_bills():
+    """Every bill still open (timer running, or stopped and unpaid), oldest
+    first. Staff screens list these so a bill is never lost by leaving its page."""
+    return POSSession.query.filter(POSSession.status.in_(['active', 'stopped'])).order_by(POSSession.start_time).all()
+
+
 def due_bookings(at=None):
     """Confirmed bookings whose time has come and that nobody has started or
     dismissed yet: these raise the "it's their time" prompt on staff screens."""
@@ -671,10 +677,10 @@ def decline_booking_start(booking, reason=''):
 
 
 def stop_finished_bookings(at=None):
-    """Stop every running booked session whose booked time is over and settle
-    it in cash, so its receipt lands in the archive ready to print. The end is
-    the booked end, not the moment this runs, so billing is exactly the booking;
-    the payment is dated to the booking's business day for the same reason."""
+    """Stop the clock of every running booked session whose booked time is over.
+    The end is the booked end, not the moment this runs, so the court time
+    billed is exactly the booking. The bill itself stays open (stopped, unpaid):
+    staff can still add items, discount it and choose how it is paid."""
     at = at or now()
     stopped = []
     for record in POSSession.query.filter(POSSession.status == 'active', POSSession.booking_id.isnot(None)).all():
@@ -687,7 +693,6 @@ def stop_finished_bookings(at=None):
             db.session.refresh(record)
             freeze_play(record)
             audit('Booked time ended', record)
-            settle_session(record, 'cash', day=record.booking.business_day or record.business_day)
             stopped.append(record)
     return stopped
 

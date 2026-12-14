@@ -849,13 +849,11 @@ an item|منتجاً
 Yes|نعم
 No|لاIt's {name}'s time|حان وقت {name}
 {court} · {starts} – {ends} ({hours} h)|{court} · {starts} – {ends} ({hours} س)
-{name}'s booked time on {court} has ended. Paid in cash; the receipt is in the archive.|انتهى وقت حجز {name} على {court}. دُفعت نقداً، والإيصال في الأرشيف.
 Accept & start|قبول وبدء
 Could not start. Check the cashier page.|تعذّر البدء. راجع صفحة الكاشير.
 This booking can no longer be started.|لم يعد بالإمكان بدء هذا الحجز.
 Booked until|محجوز حتى
 stops automatically|يتوقف تلقائياً
-stops and is paid in cash automatically|يتوقف ويُدفع نقداً تلقائياً
 Bookings starting now|حجوزات تبدأ الآن
 h|س
 {actor} started {name}'s booked session on {court}|{actor} بدأ جلسة {name} المحجوزة على {court}
@@ -1009,3 +1007,8 @@ account|على الحساب
 Choose a start time.|اختر وقت البدء.
 Delete item|حذف العنصر
 Delete this item from the bill?|حذف هذا العنصر من الفاتورة؟
+Open bills|الفواتير المفتوحة
+Running|قيد التشغيل
+Stopped, unpaid|متوقفة، غير مدفوعة
+{name}'s booked time on {court} has ended. The bill is still open: add anything else, then take the payment.|انتهى وقت حجز {name} على {court}. الفاتورة ما زالت مفتوحة: أضف أي شيء آخر ثم استلم الدفع.
+the clock stops then; the bill stays open for payment|يتوقف المؤقت حينها؛ وتبقى الفاتورة مفتوحة للدفع
