@@ -1012,3 +1012,26 @@ Running|قيد التشغيل
 Stopped, unpaid|متوقفة، غير مدفوعة
 {name}'s booked time on {court} has ended. The bill is still open: add anything else, then take the payment.|انتهى وقت حجز {name} على {court}. الفاتورة ما زالت مفتوحة: أضف أي شيء آخر ثم استلم الدفع.
 the clock stops then; the bill stays open for payment|يتوقف المؤقت حينها؛ وتبقى الفاتورة مفتوحة للدفع
+Booked time ended|انتهى الوقت المحجوز
+Booking start declined|رُفض بدء الحجز
+Choose a valid display option.|اختر خيار عرض صالحاً.
+Current photo|الصورة الحالية
+Display|طريقة العرض
+Homepage hero|واجهة الصفحة الرئيسية
+Item discount applied|تم تطبيق خصم على المنتج
+Items given free|تم منح منتجات مجاناً
+Only court|الملعب الوحيد
+Photo|صورة
+Photo (authorized Verda imagery only)|صورة (صور فيردا المصرح بها فقط)
+Record deleted|تم حذف السجل
+Regular booking created|تم إنشاء حجز أسبوعي ثابت
+Regular booking stopped|تم إيقاف الحجز الأسبوعي الثابت
+Staff sign-in panel|لوحة دخول الموظفين
+The evening rate replaces the daytime rate inside its window and may cross midnight. Bookings spanning both windows are charged hour by hour. Court-specific rates override the daytime rate. Zero is valid. New policies apply to new transactions; existing pricing snapshots are preserved.|يحل سعر المساء محل سعر النهار ضمن فترته، ويمكن أن تمتد الفترة بعد منتصف الليل. الحجوزات التي تشمل الفترتين تُحتسب ساعة بساعة. سعر الملعب الخاص يتقدم على سعر النهار. الصفر صالح. تطبق السياسات الجديدة على المعاملات الجديدة وتبقى الأسعار السابقة محفوظة.
+Upload the photo or video before selecting it for display.|ارفع الصورة أو الفيديو قبل اختياره للعرض.
+Use an MP4 or WebM video.|استخدم فيديو بصيغة MP4 أو WebM.
+Verda Padel|Verda Padel
+Video|فيديو
+Video (MP4 or WebM, under 40MB)|فيديو (MP4 أو WebM، أقل من 40 ميغابايت)
+Video is too large. Keep it under 40MB.|حجم الفيديو كبير جداً. يجب أن يكون أقل من 40 ميغابايت.
+Weekly booking reserved|تم حجز موعد الأسبوع
