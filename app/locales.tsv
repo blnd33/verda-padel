@@ -1035,3 +1035,7 @@ Video|فيديو
 Video (MP4 or WebM, under 40MB)|فيديو (MP4 أو WebM، أقل من 40 ميغابايت)
 Video is too large. Keep it under 40MB.|حجم الفيديو كبير جداً. يجب أن يكون أقل من 40 ميغابايت.
 Weekly booking reserved|تم حجز موعد الأسبوع
+Edit receipt|تعديل الإيصال
+Finalized bill edited|تم تعديل فاتورة منتهية
+Super admin: this bill is finalized, but you can still change it. Every change updates its payment or debt on the bill’s own business date.|المدير العام: هذه الفاتورة منتهية، لكن يمكنك تعديلها. كل تعديل يحدّث دفعتها أو دينها بتاريخ عمل الفاتورة نفسها.
+{actor} edited finalized {record}: {before} → {amounts}|{actor} عدّل {record} المنتهية: {before} ← {amounts}

@@ -697,13 +697,75 @@ def stop_finished_bookings(at=None):
     return stopped
 
 
+def can_amend(record):
+    """Only a super admin may change a bill after it is finalized (paid, on debt
+    or saved to an account), at any time, however old. Refunded bills stay closed."""
+    return bool(current_user and current_user.is_authenticated and current_user.is_active
+                and current_user.role == 'super_admin' and record.status in ['paid', 'debt'] and not record.voided)
+
+
+def check_editable(record):
+    """An open bill is editable by staff; a finalized one only by a super admin.
+    Returns True when the change amends a finalized bill."""
+    if record.status in ['active', 'stopped']:
+        return False
+    if can_amend(record):
+        return True
+    raise RuleError('This bill is finalized.')
+
+
+def reconcile_amended(record):
+    """After a super admin changes a finalized bill, bring its money in line with
+    the new totals, dated to the bill's own business day so the receipt, the
+    reports and the collections of that day stay consistent. A paid bill gets a
+    correcting payment (or refund) by its method; a debt or account bill has its
+    debt raised or lowered, refunding anything already collected above the new total."""
+    q = session_quote(record)
+    before = {'IQD': money(record.total_amount or 0), 'USD': money(record.total_usd or 0)}
+    record.manual_discount, record.total_amount = q['manual_discount'], q['total']
+    record.manual_discount_usd, record.total_usd = q['usd']['manual_discount'], q['usd']['total']
+    day = record.business_day or business_date()
+    db.session.flush()
+    db.session.expire(record, ['payments'])
+    for currency in CURRENCIES:
+        total = q['totals'][currency]
+        if record.status == 'paid':
+            paid = sum(p.amount for p in record.payments if (p.currency or 'IQD') == currency)
+            if total != paid:
+                db.session.add(Payment(session_id=record.id, amount=total - paid, currency=currency,
+                    method=record.payment_method if record.payment_method in ['cash', 'card'] else 'cash',
+                    user_id=actor(), business_day=day))
+            continue
+        debt = ManualDebt.query.filter_by(session_id=record.id, currency=currency).first()
+        if not debt:
+            if total:
+                db.session.add(ManualDebt(name=record.customer_name, phone=record.customer_phone, amount=total,
+                    currency=currency, paid_amount=0, date=day, session_id=record.id, created_by=actor(),
+                    client_id=record.client_id if record.payment_method == 'account' else None))
+            continue
+        debt.name, debt.phone = record.customer_name, record.customer_phone
+        if total < (debt.paid_amount or 0):
+            # More was already collected than the bill now comes to: give the difference back.
+            excess = debt.paid_amount - total
+            last = Payment.query.filter(Payment.debt_id == debt.id, Payment.amount > 0).order_by(Payment.id.desc()).first()
+            db.session.add(Payment(session_id=record.id, debt_id=debt.id, amount=-excess, currency=currency,
+                method=last.method if last else 'cash', user_id=actor(), business_day=day))
+            debt.paid_amount = total
+        debt.amount = total
+        debt.status = 'paid' if debt.remaining == 0 else 'open'
+    after = {c: q['totals'][c] for c in CURRENCIES}
+    if after != before:
+        audit('Finalized bill edited', record, amount=q['total'], method=record.payment_method,
+              before=before, after=after)
+
+
 def add_item(record, product_id, quantity):
-    if record.status not in ['active', 'stopped']:
-        raise RuleError('This bill is finalized.')
+    amending = check_editable(record)
     p, q = basket_lines([{'product_id':product_id, 'quantity':quantity}], 'pos')[0]
     order = next((o for o in record.orders if o.status == 'pending'), None)
     if not order:
-        order = POSOrder(session_id=record.id, total_price=0)
+        # Goods added to a finished bill were already handed over.
+        order = POSOrder(session_id=record.id, total_price=0, status='delivered' if amending else 'pending')
         db.session.add(order)
         db.session.flush()
         db.session.expire(record, ['orders'])
@@ -718,11 +780,12 @@ def add_item(record, product_id, quantity):
 
 
 def update_item(record, item, quantity):
-    if record.status not in ['active','stopped'] or item.order.session_id != record.id:
+    if item.order.session_id != record.id:
         raise RuleError('This bill is finalized.')
+    amending = check_editable(record)
     quantity = integer(quantity, 0, 999)
     delta = quantity - item.quantity
-    if delta < 0 and item.order.status in ['preparing','ready','delivered']:
+    if delta < 0 and not amending and item.order.status in ['preparing','ready','delivered']:
         raise RuleError('Prepared goods require an explicit return after settlement.')
     if delta > 0 and not visible_product(item.product, 'pos'):
         raise RuleError('This item is no longer available.')
@@ -735,8 +798,9 @@ def update_item(record, item, quantity):
 
 
 def editable_line(record, item):
-    if record.status not in ['active', 'stopped'] or item.order.session_id != record.id:
+    if item.order.session_id != record.id:
         raise RuleError('This bill is finalized.')
+    check_editable(record)
 
 
 def set_free_units(record, item, units, reason=''):

@@ -923,3 +923,99 @@ def test_red_delete_button_takes_an_item_off_the_bill(app,staff):
     assert 'class="line-delete"' not in staff.get(path).get_data(as_text=True)
     # Quick sale basket lines get a remove button too.
     assert 'data-remove' in staff.get('/pos/quick').get_data(as_text=True)
+
+def make_old(app,days=400):
+    """Push the only bill back in time, as if it was finalized over a year ago."""
+    with app.app_context():
+        s=POSSession.query.one()
+        old=core.business_date()-timedelta(days=days)
+        s.business_day=old
+        s.finalized_at=s.finalized_at-timedelta(days=days)
+        for p in Payment.query.all():
+            p.business_day=old
+        for d in ManualDebt.query.all():
+            d.date=old
+        db.session.commit()
+        return old
+
+def test_super_admin_edits_a_year_old_paid_receipt(app,staff):
+    path=start(staff,'person')
+    post(staff,path,dict(action='add',product_id=1,quantity=2))
+    post(staff,path,dict(action='settle',method='cash'))
+    old=make_old(app)
+    html=staff.get(path).get_data(as_text=True)
+    assert 'class="line-delete"' in html and 'this bill is finalized, but you can still change it' in html
+    assert 'Edit receipt' in staff.get('/pos/receipt/1').get_data(as_text=True)
+    assert '/pos/session/1">Edit' in staff.get(f'/admin/archive?start={old}&end={old}').get_data(as_text=True)
+    # Add one more racket to the finished bill: the extra is collected on the bill's own day.
+    assert post(staff,path,dict(action='add',product_id=1,quantity=1)).status_code==302
+    with app.app_context():
+        s=POSSession.query.one()
+        assert (s.status,s.total_amount)==('paid',36000)
+        assert sorted(p.amount for p in Payment.query.all())==[12000,24000]
+        assert {p.business_day for p in Payment.query.all()}=={old} and {p.method for p in Payment.query.all()}=={'cash'}
+        assert db.session.get(Product,1).stock==7
+        report=core.reports(old,old)['money']['IQD']
+        assert report['sales']==36000 and report['collected']==36000
+        first=POSOrderItem.query.order_by(POSOrderItem.id).first().id
+    # Delete the original two rackets with the trash button: the difference is given back.
+    assert post(staff,path,dict(action='quantity',item_id=first,quantity=0)).status_code==302
+    with app.app_context():
+        s=POSSession.query.one()
+        assert s.total_amount==12000 and sum(p.amount for p in Payment.query.all())==12000
+        assert db.session.get(Product,1).stock==9
+        report=core.reports(old,old)['money']['IQD']
+        assert report['sales']==12000 and report['collected']==12000
+        assert ActivityLog.query.filter_by(action='Finalized bill edited').count()==2
+    # Discounts can still change on the finished bill too.
+    assert post(staff,path,dict(action='discount',kind='percentage',value=50,reason='')).status_code==302
+    with app.app_context():
+        assert POSSession.query.one().total_amount==6000 and sum(p.amount for p in Payment.query.all())==6000
+    assert b'edited finalized' in staff.get('/admin/activity').data
+
+def test_super_admin_edits_a_finished_debt_bill(app,staff):
+    path=start(staff,'person')
+    post(staff,path,dict(action='add',product_id=1,quantity=2))
+    post(staff,path,dict(action='settle',method='debt'))
+    make_old(app)
+    post(staff,path,dict(action='add',product_id=1,quantity=1))
+    with app.app_context():
+        debt=ManualDebt.query.one()
+        assert (debt.amount,debt.remaining,debt.status)==(36000,36000,'open')
+        assert Payment.query.count()==0
+    assert post(staff,'/admin/debts',dict(action='collect',id=debt.id,amount=30000,method='card')).status_code==302
+    with app.app_context():
+        first=POSOrderItem.query.order_by(POSOrderItem.id).first().id
+    # Now the bill drops below what was already collected: the extra is refunded by card.
+    post(staff,path,dict(action='quantity',item_id=first,quantity=0))
+    with app.app_context():
+        debt=ManualDebt.query.one()
+        assert (debt.amount,debt.paid_amount,debt.status)==(12000,12000,'paid')
+        assert sorted((p.amount,p.method) for p in Payment.query.all())==[(-18000,'card'),(30000,'card')]
+
+def test_only_super_admin_can_edit_finished_receipts(app,staff,cashier):
+    path=start(staff,'person')
+    post(staff,path,dict(action='add',product_id=1,quantity=1))
+    post(staff,path,dict(action='settle',method='cash'))
+    with app.app_context():
+        iid=POSOrderItem.query.one().id
+        db.session.get(User,2).permissions=['pos','receipts','debts','discounts','cancellations']
+        db.session.commit()
+    with cashier.session_transaction() as session:
+        session['_user_id']='2'
+    html=cashier.get(path).get_data(as_text=True)
+    assert 'class="line-delete"' not in html and 'Edit item' not in html
+    assert 'Edit receipt' not in cashier.get('/pos/receipt/1').get_data(as_text=True)
+    for data in [dict(action='add',product_id=1,quantity=1),dict(action='quantity',item_id=iid,quantity=0),
+                 dict(action='discount',kind='percentage',value=10),dict(action='customer',customer_name='X')]:
+        assert post(cashier,path,data).status_code==422
+    with app.app_context():
+        assert POSSession.query.one().total_amount==12000 and Payment.query.one().amount==12000
+
+def test_refunded_receipt_stays_closed_even_for_super_admin(app,staff):
+    path=start(staff,'person')
+    post(staff,path,dict(action='add',product_id=1,quantity=1))
+    post(staff,path,dict(action='settle',method='cash'))
+    post(staff,path,dict(action='refund',reason='Returned'))
+    assert post(staff,path,dict(action='add',product_id=1,quantity=1)).status_code==422
+    assert 'Edit receipt' not in staff.get('/pos/receipt/1').get_data(as_text=True)

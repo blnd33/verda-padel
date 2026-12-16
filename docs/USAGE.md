@@ -24,6 +24,7 @@
 7. **Quick sale** sells products without a court/table. Scan repeatedly to increase quantity, or enter quantities directly. The server verifies the complete basket when submitted. Debt and discount rules are the same as session sales.
 8. **Debts** supports manual receivables and automatically linked sales. Record a partial or full cash/card collection. Overpayment is rejected. Collections appear in reports as payments against existing debt, not new revenue.
 9. Open unused bills may be voided by permitted staff with a reason. Prepared goods require settlement followed by an explicit refund/return. Finalized receipts remain in history even after a refund.
+10. **Super administrators only** can still change a finalized court, table, tab or quick-sale bill at any time, however old: open it from **Edit receipt** on the receipt or **Edit** in the receipt archive, then add, delete or change items, free units, discounts and customer details. Each change corrects the money on the bill's own business date: a paid bill gets a correcting cash/card payment or refund by its original method; a debt or account bill has its debt raised or lowered, and anything already collected above the new total is refunded. Stock moves with the items, and every change is in **Activity**. Refunded bills and website orders cannot be edited this way.
 
 ## Customers and languages
 
