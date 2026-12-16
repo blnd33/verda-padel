@@ -122,6 +122,9 @@ def describe(log, lang, found, items):
                        name=getattr(obj, 'customer_name', '') or '')
         else:
             text = say('{actor} closed {record}: {amounts} paid by {method}', amounts=amounts, method=t(log.payment_method or 'cash'))
+    elif action == 'Finalized bill edited':
+        text = say('{actor} edited finalized {record}: {before} → {amounts}', before=amounts_text(before, 0),
+                   amounts=amounts_text(after, log.amount))
     elif action == 'Bill customer updated':
         text = say('{actor} updated the customer details on {record}')
     elif action == 'Preparation status changed':

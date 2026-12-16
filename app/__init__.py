@@ -202,7 +202,7 @@ def create_app(config=None):
             can=permitted, nav=grouped_nav(), form_key=lambda:secrets.token_urlsafe(24),
             cart_count=sum(session.get('cart', {}).values()), content=content,
             media_mode=media_mode, media_url=media_url,
-            business_today=core.business_date() if s else None, quote_session=core.session_quote, line_amounts=core.line_amounts, venue_map=venue_map(), balance=core.balance,
+            business_today=core.business_date() if s else None, quote_session=core.session_quote, can_amend=core.can_amend, line_amounts=core.line_amounts, venue_map=venue_map(), balance=core.balance,
             permissions=__import__('app.security',fromlist=['PERMISSIONS']).PERMISSIONS,
             page_link=lambda page:query_link(page=page),export_link=lambda:query_link(export='csv'),line_name=line_name,
             receipt_time=lambda value,record:clock_of(core.local(value,(record.venue_snapshot or {}).get('timezone',s.timezone)),lang,True) if value else '—',

@@ -84,6 +84,9 @@ def decline_booking(booking_id):
     core.decline_booking_start(db.get_or_404(Booking,booking_id),(request.get_json(silent=True) or request.form).get('reason',''))
     return jsonify(ok=True) if request.is_json else redirect('/pos')
 
+# Changes a super admin may still make once a bill is finalized.
+AMEND_ACTIONS={'add','quantity','free','line_discount','discount','customer'}
+
 def court_rate_bands(court):
     """The rate windows a cashier is about to bill against, straight from the same
     rules() the pricing engine uses, so the card can never drift from the charge."""
@@ -104,6 +107,8 @@ def session_detail(session_id):
     record=db.get_or_404(POSSession,session_id)
     if request.method=='POST':
         action=request.form.get('action')
+        # A super admin may change a finalized bill at any time; its payment or debt follows.
+        amending=action in AMEND_ACTIONS and core.check_editable(record)
         if action=='add':
             product_id=request.form.get('product_id')
             if request.form.get('barcode'):
@@ -128,8 +133,6 @@ def session_detail(session_id):
         elif action=='discount':
             if not permitted('discounts'):
                 abort(403)
-            if record.status not in ['active','stopped']:
-                raise core.RuleError('This bill is finalized.')
             kind=request.form.get('kind')
             if kind not in ['percentage','fixed']:
                 raise core.RuleError('Choose a valid discount.')
@@ -151,8 +154,6 @@ def session_detail(session_id):
             core.settle_session(record,method,request.form.get('client_id'))
             return redirect(f'/pos/receipt/{record.id}') if permitted('receipts') else redirect('/pos')
         elif action=='customer':
-            if record.status not in ['active','stopped']:
-                raise core.RuleError('This bill is finalized.')
             record.customer_name=core.text_value(request.form.get('customer_name'),record.session_type=='person',100)
             record.customer_phone=core.text_value(request.form.get('customer_phone'),limit=20)
             core.audit('Bill customer updated',record)
@@ -187,12 +188,14 @@ def session_detail(session_id):
             core.refund_bill(record,request.form.get('reason',''),request.form.get('restock')=='on')
         else:
             raise core.RuleError('Choose a valid action.')
+        if amending:
+            core.reconcile_amended(record)
         return redirect(f'/pos/session/{record.id}')
     # Stops this bill's clock if its booked time just ran out; the bill stays open here.
     sweep()
     return render_template('pos/session.html',title='Current bill',record=record,quote=core.session_quote(record),
         products=core.product_query('pos').all(),categories=Category.query.filter_by(is_active=True,show_on_pos=True).all(),
-        clients=client_choices(),owes=core.client_owes(record.client) if record.client else None)
+        clients=client_choices(),owes=core.client_owes(record.client) if record.client else None,amend=core.can_amend(record))
 
 @pos.route('/quick',methods=['GET','POST'])
 @require('pos')
