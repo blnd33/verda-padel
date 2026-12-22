@@ -125,6 +125,13 @@ def describe(log, lang, found, items):
     elif action == 'Finalized bill edited':
         text = say('{actor} edited finalized {record}: {before} → {amounts}', before=amounts_text(before, 0),
                    amounts=amounts_text(after, log.amount))
+    elif action == 'Booking extended':
+        from datetime import datetime
+        try:
+            end = clock_of(_local(datetime.fromisoformat(after['ends_at'])), lang)
+        except (KeyError, TypeError, ValueError):
+            end = '—'
+        text = say('{actor} added {hours} h to {record}, now until {end}', hours=after.get('hours', ''), end=end)
     elif action == 'Bill customer updated':
         text = say('{actor} updated the customer details on {record}')
     elif action == 'Preparation status changed':

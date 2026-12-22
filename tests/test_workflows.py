@@ -1019,3 +1019,83 @@ def test_refunded_receipt_stays_closed_even_for_super_admin(app,staff):
     post(staff,path,dict(action='refund',reason='Returned'))
     assert post(staff,path,dict(action='add',product_id=1,quantity=1)).status_code==422
     assert 'Edit receipt' not in staff.get('/pos/receipt/1').get_data(as_text=True)
+
+def evening(app,monkeypatch):
+    """A clock the test can move, set on tomorrow's business date, and a helper for its local hours."""
+    from zoneinfo import ZoneInfo
+    with app.app_context():
+        day=core.business_date()+timedelta(days=1)
+        zone=ZoneInfo(core.settings().timezone)
+    at=lambda h,m=0:core.utc(datetime.combine(day,time(h,m),zone))
+    clock={'t':at(18)}
+    monkeypatch.setattr(core,'now',lambda:clock['t'])
+    return day,at,clock
+
+def evening_booking(staff,day,hour,name,duration=1):
+    r=post(staff,'/admin/bookings/new',dict(stadium_id=1,date=str(day),hour=hour,duration=duration,customer_name=name,customer_phone='+9647000000000'))
+    assert r.status_code==302,r.get_data(as_text=True)
+    bid=int(r.location.rsplit('/',1)[1])
+    assert post(staff,f'/admin/bookings/{bid}',dict(action='confirm')).status_code==302
+    return bid
+
+def test_the_hour_under_way_can_still_be_booked(app,staff,client,monkeypatch):
+    day,at,clock=evening(app,monkeypatch)
+    clock['t']=at(20,5)
+    html=client.get(f'/booking/?court=1&date={day}&duration=1').get_data(as_text=True)
+    assert 'name="hour" value="20" required' in html and 'name="hour" value="19" disabled' in html
+    assert evening_booking(staff,day,20,'Late arrival')
+
+def test_next_hour_stays_free_while_a_booked_game_is_played(app,staff,monkeypatch):
+    day,at,clock=evening(app,monkeypatch)
+    first=evening_booking(staff,day,19,'First game')
+    clock['t']=at(19,59)
+    assert post(staff,f'/pos/bookings/{first}/start').status_code==302
+    assert evening_booking(staff,day,20,'Second game')
+
+def test_extend_a_booking_while_it_is_played(app,staff,monkeypatch):
+    day,at,clock=evening(app,monkeypatch)
+    bid=evening_booking(staff,day,19,'Long game')
+    clock['t']=at(19,30)
+    url=post(staff,f'/pos/bookings/{bid}/start').location
+    assert '+1 hour' in staff.get(url).get_data(as_text=True)
+    assert post(staff,url,dict(action='extend',hours=1)).status_code==302
+    with app.app_context():
+        b=db.session.get(Booking,bid)
+        assert (b.ends_at,b.duration_hours,b.final_price)==(at(21),2,60000)
+        assert POSSession.query.one().status=='active'
+        with pytest.raises(core.RuleError):
+            core.interval(1,day,20,1,public=False)
+        core.interval(1,day,21,1,public=False)
+    # The clock stops at the new end; adding time again starts it once more.
+    clock['t']=at(21,1)
+    staff.get(url)
+    with app.app_context():
+        s=POSSession.query.one()
+        assert (s.status,s.end_time)==('stopped',at(21))
+    assert post(staff,url,dict(action='extend',hours=1)).status_code==302
+    with app.app_context():
+        s=POSSession.query.one()
+        assert (s.status,s.end_time,s.occupancy_key)==('active',None,'stadium:1')
+        assert db.session.get(Booking,bid).ends_at==at(22)
+    clock['t']=at(21,30)
+    post(staff,url,dict(action='settle',method='cash'))
+    with app.app_context():
+        s=POSSession.query.one()
+        assert (s.status,s.total_amount,Payment.query.one().amount)==('paid',90000,90000)
+        assert db.session.get(Booking,bid).status=='completed'
+    assert b'added 1 h to' in staff.get('/admin/activity').data
+
+def test_extend_is_refused_when_the_next_hour_is_taken(app,staff,monkeypatch):
+    day,at,clock=evening(app,monkeypatch)
+    bid=evening_booking(staff,day,19,'First game')
+    evening_booking(staff,day,20,'Next group')
+    # From the booking page before the game: not over the next group, and nothing changes.
+    assert post(staff,f'/admin/bookings/{bid}',dict(action='extend',hours=1)).status_code==422
+    with app.app_context():
+        assert db.session.get(Booking,bid).ends_at==at(20)
+    with app.app_context():
+        Booking.query.filter_by(customer_name='Next group').update({'status':'cancelled'});db.session.commit()
+    assert 'Add time to this booking' in staff.get(f'/admin/bookings/{bid}').get_data(as_text=True)
+    assert post(staff,f'/admin/bookings/{bid}',dict(action='extend',hours=2)).status_code==302
+    with app.app_context():
+        assert (db.session.get(Booking,bid).ends_at,db.session.get(Booking,bid).duration_hours)==(at(22),3)

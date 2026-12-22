@@ -383,3 +383,5 @@ a.tab-card:hover{border-color:#6eaa89;box-shadow:0 10px 26px #173f2e14;transform
 .open-bill-text small{font-size:10.5px;opacity:.8;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .workspace-topbar .open-bills-pill{display:inline-flex;flex:none;flex-direction:row;align-items:center;gap:6px;font-weight:600;color:var(--green-dark,var(--green-deep));white-space:nowrap}
 @media print{.open-bills,.open-bills-pill{display:none!important}}
+
+.extend-form{margin:6px 0 22px}.extend-form h3{margin:0 0 4px}.session-timer .extend-form{margin:0}.session-timer .extend-form .action-row{margin:8px 0 0}
