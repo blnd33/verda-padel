@@ -128,7 +128,7 @@ def price_interval(start, seconds, rule):
     return money(original), money(discount)
 
 
-def interval(court_id, day, hour, duration, public=True, exclude=None, past=True):
+def interval(court_id, day, hour, duration, public=True, exclude=None, past=True, max_hours=None):
     s = settings()
     court = db.session.get(Stadium, integer(court_id, 1))
     if not court or not court.is_active or (public and not court.show_in_booking):
@@ -138,7 +138,7 @@ def interval(court_id, day, hour, duration, public=True, exclude=None, past=True
     except ValueError:
         raise RuleError('Choose a valid business date.')
     hour = integer(hour, 0, 23)
-    duration = integer(duration, 1, s.max_booking_hours)
+    duration = integer(duration, 1, max_hours or s.max_booking_hours)
     opening = datetime.combine(day, time(s.opening_hour), ZoneInfo(s.timezone))
     closing = datetime.combine(day, time(s.closing_hour), ZoneInfo(s.timezone))
     if closing <= opening:
@@ -150,7 +150,8 @@ def interval(court_id, day, hour, duration, public=True, exclude=None, past=True
     a, b = utc(start), utc(end)
     if start < opening or end > closing:
         raise RuleError('The duration extends beyond opening hours.')
-    if past and (a < now() or day > business_date() + timedelta(days=s.booking_days_ahead)):
+    # The hour that is under way stays bookable until it ends: at 8:05 the 8–9 slot is still open.
+    if past and (a + timedelta(hours=1) <= now() or day > business_date() + timedelta(days=s.booking_days_ahead)):
         raise RuleError('Choose an upcoming time within the booking window.')
     query = Booking.query.filter(Booking.stadium_id == court.id,
         Booking.status.in_(['pending', 'confirmed', 'pending_cancel']), Booking.starts_at < b, Booking.ends_at > a)
@@ -161,12 +162,14 @@ def interval(court_id, day, hour, duration, public=True, exclude=None, past=True
     occupied = POSSession.query.filter_by(stadium_id=court.id, status='active').first()
     occupied_overlap = False
     if occupied and (not exclude or occupied.booking_id != exclude):
-        policy=occupied.pricing_snapshot
-        rounding=max(1,policy['rounding_minutes'])*60
-        elapsed=max(0,(now()-occupied.start_time).total_seconds())
-        projected_end=occupied.start_time+timedelta(seconds=max(policy['minimum_minutes']*60,(math.floor(elapsed/rounding)+1)*rounding))
         if occupied.booking:
-            projected_end=max(projected_end,occupied.booking.ends_at)
+            # A booked game stops by itself at its booked end, so the next hour is free.
+            projected_end=occupied.booking.ends_at
+        else:
+            policy=occupied.pricing_snapshot
+            rounding=max(1,policy['rounding_minutes'])*60
+            elapsed=max(0,(now()-occupied.start_time).total_seconds())
+            projected_end=occupied.start_time+timedelta(seconds=max(policy['minimum_minutes']*60,(math.floor(elapsed/rounding)+1)*rounding))
         occupied_overlap=a<projected_end and b>occupied.start_time
     if query.first() or blocked or occupied_overlap:
         raise RuleError('This time is no longer available. Choose another slot.')
@@ -197,6 +200,33 @@ def create_booking(data, public=True, existing=None):
     audit('Booking updated' if existing else 'Booking requested', record)
     if not existing:
         notify('bookings', 'New booking request', f'/admin/bookings/{record.id}')
+    return record
+
+
+def extend_booking(record, hours):
+    """Add hours to the end of a booking, even while its game is being played.
+    The extra time must be free on the court and within opening hours. A game
+    whose clock already stopped at the old end starts running again until the
+    new end; its bill follows the booking."""
+    hours = integer(hours, 1, 12)
+    game = record.pos_sessions[0] if record.pos_sessions else None
+    if record.status not in ['pending', 'confirmed'] or (game and game.status not in ['active', 'stopped']):
+        raise RuleError('This booking can no longer be extended.')
+    rule = record.pricing_snapshot or rules(record.stadium)
+    duration = record.duration_hours + hours
+    court, day, a, b, duration = interval(record.stadium_id, record.business_day, local(record.starts_at, rule.get('timezone')).hour,
+        duration, public=False, exclude=record.id, past=False, max_hours=24)
+    before = dict(duration_hours=record.duration_hours, ends_at=record.ends_at.isoformat())
+    original, discount = price_interval(a, duration * 3600, rule)
+    record.ends_at, record.end_time = b, local(b).time().replace(tzinfo=None)
+    record.duration_hours, record.original_price, record.discount_amount = duration, original, discount
+    record.final_price = original - discount
+    if game and game.status == 'stopped':
+        if POSSession.query.filter(POSSession.occupancy_key == f'stadium:{record.stadium_id}', POSSession.id != game.id).first():
+            raise RuleError('This location is already occupied.')
+        game.status, game.end_time, game.occupancy_key = 'active', None, f'stadium:{record.stadium_id}'
+    audit('Booking extended', record, before=before,
+          after=dict(duration_hours=duration, ends_at=b.isoformat(), hours=hours))
     return record
 
 

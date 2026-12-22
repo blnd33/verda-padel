@@ -1039,3 +1039,11 @@ Edit receipt|تعديل الإيصال
 Finalized bill edited|تم تعديل فاتورة منتهية
 Super admin: this bill is finalized, but you can still change it. Every change updates its payment or debt on the bill’s own business date.|المدير العام: هذه الفاتورة منتهية، لكن يمكنك تعديلها. كل تعديل يحدّث دفعتها أو دينها بتاريخ عمل الفاتورة نفسها.
 {actor} edited finalized {record}: {before} → {amounts}|{actor} عدّل {record} المنتهية: {before} ← {amounts}
++1 hour|+ ساعة واحدة
++2 hours|+ ساعتان
+Add time|إضافة وقت
+Add time to this booking|إضافة وقت لهذا الحجز
+Booking extended|تم تمديد الحجز
+This booking can no longer be extended.|لم يعد بالإمكان تمديد هذا الحجز.
+Works even while the game is being played, as long as the court is free after it.|يعمل حتى أثناء اللعب، طالما أن الملعب متاح بعده.
+{actor} added {hours} h to {record}, now until {end}|{actor} أضاف {hours} ساعة إلى {record}، حتى {end}

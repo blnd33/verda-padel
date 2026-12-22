@@ -130,6 +130,10 @@ def session_detail(session_id):
                 core.set_line_discount(record,item,request.form.get('kind'),request.form.get('value',0),request.form.get('reason'))
         elif action=='finish':
             core.finish_play(record)
+        elif action=='extend':
+            if not record.booking or record.status not in ['active','stopped']:
+                raise core.RuleError('This booking can no longer be extended.')
+            core.extend_booking(record.booking,request.form.get('hours'))
         elif action=='discount':
             if not permitted('discounts'):
                 abort(403)
